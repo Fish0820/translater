@@ -2,6 +2,7 @@
 import sys
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
@@ -14,9 +15,13 @@ from ui.popup import PopupWindow
 from ui.settings import SettingsWindow
 from ui.tray import TrayIcon
 
+MODEL_DOWNLOAD_URL = "https://huggingface.co/tencent/Hy-MT1.5-1.8B-2bit-GGUF"
 
-class _TranslationBridge(QObject):
+
+class _Bridge(QObject):
     requested = Signal(str, int, int)
+    show_popup = Signal(str, str, str, str, int, int)
+    translation_done = Signal(str, str, str, str, int, int)
 
 
 def get_app_path() -> str:
@@ -58,6 +63,7 @@ class TranslaterApp:
         self._popup: PopupWindow | None = None
         self._settings_win: SettingsWindow | None = None
         self._translator_lock = threading.Lock()
+        self._executor = ThreadPoolExecutor(max_workers=1)
 
         self._tray = TrayIcon(self._qapp)
         self._tray._settings_action.triggered.connect(self._open_settings)
@@ -66,8 +72,10 @@ class TranslaterApp:
         self._translator: TranslatorRouter | None = None
         self._capture: CaptureManager | None = None
 
-        self._bridge = _TranslationBridge()
+        self._bridge = _Bridge()
         self._bridge.requested.connect(self._on_translate)
+        self._bridge.show_popup.connect(self._show_popup)
+        self._bridge.translation_done.connect(self._show_popup)
 
         self._init_translator()
         self._init_capture()
@@ -106,7 +114,13 @@ class TranslaterApp:
         if translator.is_loaded():
             self._tray.show_ready()
         else:
-            self._tray.show_error(f"模型加载失败: {translator._load_error or '未知错误'}")
+            err = translator._load_error or "未知错误"
+            self._tray.show_error(f"模型加载失败: {err}")
+            if "不存在" in str(err):
+                self._bridge.show_popup.emit(
+                    "", f"模型文件未找到\n\n请从 HuggingFace 下载 GGUF 模型：\n{MODEL_DOWNLOAD_URL}\n\n下载后放入 models/ 目录并重启应用",
+                    "zh", "zh", 0, 0,
+                )
 
     def _init_capture(self):
         hotkey = self._config.get("hotkey") or "ctrl+shift+q"
@@ -129,18 +143,42 @@ class TranslaterApp:
         if src_lang == target_lang:
             target_lang = "en" if src_lang == "zh" else "zh"
 
-        with self._translator_lock:
-            result = self._translator.translate(text, src_lang, target_lang)
-        self._show_popup(text, result, src_lang, target_lang, x, y)
+        bridge = self._bridge
+        executor = self._executor
+        lock = self._translator_lock
+        translator = self._translator
 
+        def run_translation():
+            with lock:
+                result = translator.translate(text, src_lang, target_lang)
+            bridge.translation_done.emit(text, result, src_lang, target_lang, x, y)
+
+        future = executor.submit(run_translation)
+
+        def check_timeout():
+            if not future.done():
+                bridge.translation_done.emit(
+                    text, "[翻译超时，请重试]", src_lang, target_lang, x, y,
+                )
+            else:
+                try:
+                    future.result(timeout=0)
+                except Exception:
+                    pass
+
+        QTimer.singleShot(15000, check_timeout)
+
+    @Slot(str, str, str, str, int, int)
     def _show_popup(self, original: str, translated: str, src: str, tgt: str, x: int, y: int):
         if self._popup is not None:
             self._popup.close()
             self._popup = None
 
-        self._popup = PopupWindow()
-        self._popup.closed.connect(lambda: setattr(self, '_popup', None))
-        self._popup.show_translation(original, translated, src, tgt, x, y)
+        timeout_sec = self._config.get("popup_timeout") or 15
+        popup = PopupWindow(timeout_ms=timeout_sec * 1000)
+        popup.closed.connect(lambda: setattr(self, '_popup', None))
+        popup.show_translation(original, translated, src, tgt, x, y)
+        self._popup = popup
 
     def _open_settings(self):
         if self._settings_win is not None:

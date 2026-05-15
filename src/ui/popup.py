@@ -10,7 +10,7 @@ from PySide6.QtGui import QFont, QColor, QPalette
 class PopupWindow(QWidget):
     closed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, timeout_ms: int = 15000, parent=None):
         super().__init__(parent)
         self.setWindowFlags(
             Qt.WindowType.ToolTip
@@ -21,7 +21,7 @@ class PopupWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
 
-        self._timeout = 15000
+        self._timeout = timeout_ms
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.close)

@@ -12,7 +12,19 @@
       "Bash(git init *)",
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
-      "Bash(git config *)"
+      "Bash(git config *)",
+      "Skill(writing-plans)",
+      "Skill(subagent-driven-development)",
+      "Bash(New-Item *)",
+      "Bash(pip install *)",
+      "Bash(export CMAKE_ARGS=\"-DGGML_CUDA=OFF -DGGML_HIPBLAS=OFF -DGGML_VULKAN=OFF -DGGML_SYCL=OFF -DCMAKE_CXX_FLAGS=/utf-8 -DCMAKE_C_FLAGS=/utf-8\")",
+      "Bash(python *)",
+      "Bash(git *)",
+      "PowerShell(New-Item *)",
+      "Bash(Select-Object -Last 3)",
+      "Bash(pytest \"C:\\\\Users\\\\Fish\\\\vibe\\\\translater\\\\tests\\\\test_config.py\" -v)",
+      "Bash(Get-ChildItem -Recurse \"C:\\\\Users\\\\Fish\\\\vibe\\\\translater\")",
+      "Skill(finishing-a-development-branch)"
     ]
   }
 }
