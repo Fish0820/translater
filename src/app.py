@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, QObject, Signal, Slot
 
 from config import ConfigManager
 from translator import TranslatorRouter, HunyuanMTTranslator, detect_language
@@ -13,6 +13,10 @@ from capture import CaptureManager
 from ui.popup import PopupWindow
 from ui.settings import SettingsWindow
 from ui.tray import TrayIcon
+
+
+class _TranslationBridge(QObject):
+    requested = Signal(str, int, int)
 
 
 def get_app_path() -> str:
@@ -53,6 +57,7 @@ class TranslaterApp:
         self._config = ConfigManager()
         self._popup: PopupWindow | None = None
         self._settings_win: SettingsWindow | None = None
+        self._translator_lock = threading.Lock()
 
         self._tray = TrayIcon(self._qapp)
         self._tray._settings_action.triggered.connect(self._open_settings)
@@ -60,6 +65,9 @@ class TranslaterApp:
 
         self._translator: TranslatorRouter | None = None
         self._capture: CaptureManager | None = None
+
+        self._bridge = _TranslationBridge()
+        self._bridge.requested.connect(self._on_translate)
 
         self._init_translator()
         self._init_capture()
@@ -103,8 +111,13 @@ class TranslaterApp:
     def _init_capture(self):
         hotkey = self._config.get("hotkey") or "ctrl+shift+q"
         self._capture = CaptureManager(hotkey=hotkey)
-        self._capture.start(callback=self._on_translate)
 
+        def on_hotkey(text: str, x: int, y: int):
+            self._bridge.requested.emit(text, x, y)
+
+        self._capture.start(callback=on_hotkey)
+
+    @Slot(str, int, int)
     def _on_translate(self, text: str, x: int, y: int):
         if not text.strip():
             self._show_popup("", "[未检测到文本内容]", "zh", "zh", x, y)
@@ -116,7 +129,8 @@ class TranslaterApp:
         if src_lang == target_lang:
             target_lang = "en" if src_lang == "zh" else "zh"
 
-        result = self._translator.translate(text, src_lang, target_lang)
+        with self._translator_lock:
+            result = self._translator.translate(text, src_lang, target_lang)
         self._show_popup(text, result, src_lang, target_lang, x, y)
 
     def _show_popup(self, original: str, translated: str, src: str, tgt: str, x: int, y: int):
@@ -157,7 +171,11 @@ class TranslaterApp:
         if data.get("hotkey") and self._capture:
             self._capture.stop()
             self._capture.hotkey = data["hotkey"].lower()
-            self._capture.start(callback=self._on_translate)
+
+            def on_hotkey(text: str, x: int, y: int):
+                self._bridge.requested.emit(text, x, y)
+
+            self._capture.start(callback=on_hotkey)
 
         if data.get("engine") and self._translator:
             model_path = self._config.get("model_path") or ""
