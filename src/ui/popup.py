@@ -88,7 +88,6 @@ class PopupWindow(QWidget):
         footer.addWidget(copy_btn)
 
         layout.addLayout(footer)
-        self.setLayout(layout)
 
         vbox = QVBoxLayout(self)
         vbox.setContentsMargins(0, 0, 0, 0)
