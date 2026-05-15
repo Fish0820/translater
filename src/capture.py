@@ -1,3 +1,4 @@
+import sys
 import time
 import threading
 from typing import Callable, Optional
@@ -40,8 +41,7 @@ class CaptureManager:
         try:
             keyboard.add_hotkey(self.hotkey, self._on_hotkey)
         except Exception as e:
-            if self._callback:
-                self._callback.__self__._on_hotkey_error(str(e))
+            print(f"Failed to register hotkey {self.hotkey}: {e}", file=sys.stderr)
             return
 
         while self._running:
@@ -67,9 +67,16 @@ class CaptureManager:
             pass
 
     def check_conflict(self, hotkey: str) -> bool:
+        registered = False
         try:
             keyboard.add_hotkey(hotkey, lambda: None)
-            keyboard.remove_hotkey(hotkey)
+            registered = True
             return False
         except Exception:
             return True
+        finally:
+            if registered:
+                try:
+                    keyboard.remove_hotkey(hotkey)
+                except Exception:
+                    pass
