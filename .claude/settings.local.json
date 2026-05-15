@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Recurse -Depth 2)",
+      "Bash(Select-Object FullName)",
+      "Skill(brainstorming)",
+      "Bash(scripts/start-server.sh *)",
+      "Bash(C:\\\\Users\\\\Fish\\\\.claude\\\\skills\\\\brainstorming\\\\scripts\\\\start-server.sh *)",
+      "WebSearch",
+      "WebFetch(domain:ollama.com)",
+      "Bash(curl -s http://localhost:63310/health)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git config *)"
+    ]
+  }
+}
