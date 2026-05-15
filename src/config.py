@@ -1,4 +1,5 @@
 import os
+import sys
 import yaml
 from pathlib import Path
 
@@ -31,8 +32,9 @@ class ConfigManager:
                 with open(self.config_path, "r", encoding="utf-8") as f:
                     loaded = yaml.safe_load(f) or {}
                 self._data.update(loaded)
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"Warning: failed to load config from {self.config_path}: {e}",
+                      file=sys.stderr)
 
     def get(self, key: str):
         return self._data.get(key)
