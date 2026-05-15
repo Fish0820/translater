@@ -1,6 +1,16 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
+LANG_NAMES = {
+    "zh": "中文",
+    "en": "English",
+    "ja": "日本語",
+    "ko": "한국어",
+    "fr": "Français",
+    "de": "Deutsch",
+    "es": "Español",
+}
+
 
 class BaseTranslator(ABC):
     @abstractmethod
@@ -44,8 +54,8 @@ class HunyuanMTTranslator(BaseTranslator):
                 return f"[模型加载失败] {self._load_error}"
             return "[模型尚未加载]"
 
-        src_name = {"zh": "中文", "en": "English", "ja": "日本語"}.get(source_lang, source_lang)
-        tgt_name = {"zh": "中文", "en": "English", "ja": "日本語"}.get(target_lang, target_lang)
+        src_name = LANG_NAMES.get(source_lang, source_lang)
+        tgt_name = LANG_NAMES.get(target_lang, target_lang)
 
         prompt = (
             f"<|im_start|>system\n"
@@ -89,8 +99,8 @@ class HunyuanAPITranslator(BaseTranslator):
             cred = credential.Credential(self.secret_id, self.secret_key)
             client = hunyuan_client.HunyuanClient(cred, self.region)
 
-            src_name = {"zh": "中文", "en": "英文", "ja": "日文"}.get(source_lang, source_lang)
-            tgt_name = {"zh": "中文", "en": "英文", "ja": "日文"}.get(target_lang, target_lang)
+            src_name = LANG_NAMES.get(source_lang, source_lang)
+            tgt_name = LANG_NAMES.get(target_lang, target_lang)
 
             req = models.ChatCompletionsRequest()
             req.Model = "hunyuan-translation"
@@ -126,6 +136,12 @@ class TranslatorRouter:
 
     def switch_engine(self, engine: str, **kwargs):
         self.engine = engine
+        if "model_path" in kwargs:
+            self._model_path = kwargs["model_path"]
+        if "secret_id" in kwargs:
+            self._secret_id = kwargs["secret_id"]
+        if "secret_key" in kwargs:
+            self._secret_key = kwargs["secret_key"]
         old = self.translator
         if hasattr(old, 'unload'):
             old.unload()
